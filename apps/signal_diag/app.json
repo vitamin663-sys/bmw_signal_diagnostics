@@ -1,0 +1,119 @@
+{
+  "id": "signal_diag",
+  "title": "Signal Diagnostics",
+  "version": "0.1.0",
+  "vendor": "vitamin663-sys",
+  "description": "Read-only vehicle signal monitor, comparison, history and offline QR export for iDrive 7.",
+  "loggingId": "VSDG",
+  "iconGlyph": "SD",
+  "mguHmi": [
+    "ID7"
+  ],
+  "autostart": false,
+  "signals": {
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": [
+        "sendTasuRequest"
+      ],
+      "_broadcasts": [
+        "sendTasuResponse"
+      ],
+      "_optional": "intake air temperature only"
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "_optional": "Signal not present on this head unit",
+      "statusEngineSpeed2": "rs",
+      "statusEngineTemperature": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "_optional": "Signal not present on this head unit",
+      "statusPushButtonMSA2": "rs",
+      "statusIndicate": "s"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "_optional": "Signal not present on this head unit",
+      "statusCarSpeed2": "rs",
+      "statusStandstillFunctions": "rs"
+    },
+    "de.bmw.chassis.VehicleStabilizationManagement": {
+      "_optional": "Signal not present on this head unit",
+      "StandStillFunction": "s"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "_optional": "Signal not present on this head unit",
+      "statusGearboxDrive": "s"
+    },
+    "de.bmw.infotainment.drivingexcitement.Efficiencytainment": {
+      "_optional": "Signal not present on this head unit",
+      "backchannelDrivingmodeDxp": "s"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "_optional": "Signal not present on this head unit",
+      "statusFESDriveStrategy": "rs",
+      "statusFESVehicleDynamicSwitchHMI": "rs"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "_optional": "Signal not present on this head unit",
+      "VehicleCondition": "s",
+      "vehicleConditionNoCrc": "s"
+    },
+    "de.bmw.infrastructure.analytics.BasicDataSet": {
+      "_optional": "Signal not present on this head unit",
+      "basicDataSet": "s"
+    },
+    "de.bmw.infotainment.displaydataserver.DisplayDataServer": {
+      "_optional": "Signal not present on this head unit",
+      "functionalLibraryData": "rs"
+    },
+    "de.bmw.infotainment.displaydata.DisplayDataServer2": {
+      "_optional": "Signal not present on this head unit",
+      "functionalLibraryData": "rs"
+    },
+    "de.bmw.body.Light": {
+      "_optional": "Signal not present on this head unit",
+      "StatusFunctionsIndicators": "s",
+      "StatusFunctionsIndicators2": "s",
+      "Indicators": "s"
+    },
+    "de.bmw.infotainment.misc.MDrive": {
+      "_optional": "Signal not present on this head unit",
+      "dataDisplayGearbox": "s"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Signal Diagnostics",
+      "graphic": "MAIN_GFX",
+      "buttons": [
+        [
+          "BTN_HOME",
+          "Home"
+        ],
+        [
+          "BTN_NEXT",
+          "Next"
+        ],
+        [
+          "BTN_CAPTURE",
+          "Capture"
+        ],
+        [
+          "BTN_HISTORY",
+          "History"
+        ],
+        [
+          "BTN_QR",
+          "QR"
+        ],
+        [
+          "BTN_BACK",
+          "Back"
+        ]
+      ]
+    }
+  ],
+  "settings": []
+}

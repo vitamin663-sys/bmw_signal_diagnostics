@@ -1,0 +1,7 @@
+dist/
+oap-sdk/
+__pycache__/
+*.pyc
+*.log
+*.tgz
+*.mgu
