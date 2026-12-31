@@ -1,7 +1,7 @@
 {
   "id": "signal_diag",
   "title": "Signal Diagnostics",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "vendor": "vitamin663-sys",
   "description": "Read-only vehicle signal monitor, comparison, history and offline QR export for iDrive 7.",
   "loggingId": "VSDG",
@@ -79,6 +79,11 @@
     "de.bmw.infotainment.misc.MDrive": {
       "_optional": "Signal not present on this head unit",
       "dataDisplayGearbox": "s"
+    },
+    "de.bmw.dass.GapVehicleAhead": {
+      "_optional": "Lead vehicle radar",
+      "DataFrontVehicle": "s",
+      "GapVehicleDrivingAhead": "s"
     }
   },
   "screens": [

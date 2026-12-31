@@ -19,4 +19,11 @@ for iface,fields in spec['signals'].items():
             assert v in ('r','s','rs')
         if k=='_methods':
             assert iface.endswith('InternalTasu') and v==['sendTasuRequest']
+name = 'de.bmw.infotainment.drivingexcitement.Efficiencytainment'
+db['interfaces'] = {name:{'fields':{'backchannelDrivingmodeDxp':{'dataRef':'report','notifier':True}}}}
+db['instanceIDs'] = {name:{'1':'id'}}
+db['datatypes']['mode']['items']={'SPORT':11,'COMFORT':10}
+db['datatypes']['report']['members']=[{'name':k,'dataRef':'mode'} for k in ['individualGetriebe','settingLenkung','settingMotor','settingFahrwerk']]
+rows=discover(spec,db)
+assert len(rows)==4 and all(c['group']=='SETUP' for c in rows)
 print('Catalog and read-only manifest passed')

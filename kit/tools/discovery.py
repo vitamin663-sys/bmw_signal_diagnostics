@@ -9,11 +9,21 @@ RULES = {
 }
 BLOCK = re.compile('command|request|write|profile|address|identity|location|positiongps|diagnostic|faultcode|history|authentication|vinNumber|counter|checksum|configuration', re.I)
 
+def setup_candidate(iface, path, enum):
+    # Some units use German member names, or enums nested in driving-mode backchannels.
+    if re.search('target|request|possible|supported|default|memory|previous|button|available|serial|counter|vinNumber|location|address',path,re.I):
+        return False
+    unit = re.search(r'FES|MDrive|DrivingExperience|Efficiencytainment|chassis|drivingexcitement|Drivetrain',iface,re.I)
+    part = re.search(r'steering|servotronic|lenkung|gearbox|transmission|getriebe|drivelogic|schalt|damper|damping|suspension|daempfer|fahrwerk|engine|motor|antrieb|drivetrain|powertrain|chassis|acceleratorPedal|EDC',path,re.I)
+    data = re.search(r'individual|setting|characteristic|configuration|backchannel|fahrmodus|drivingmode|mode|sport|kennlinie|programme|driveStrategy',path,re.I)
+    levels = isinstance(enum,dict) and any(re.search('comfort|komfort|sport|efficient',str(k),re.I) for k in enum)
+    return bool((unit and (levels or (part and data))) or (part and levels) or (part and re.search('individual',path,re.I)))
+
 def discover(spec, db):
     types = db.get('datatypes', {})
     found, counts = [], {}
     def walk(ref, path, depth):
-        if depth > 5 or BLOCK.search(path):
+        if depth > 5 or BLOCK.search(path.replace('Configuration','').replace('configuration','')):
             return
         d = types.get(ref, {})
         if d.get('members') or d.get('extends') or d.get('dataRef'):
@@ -30,6 +40,8 @@ def discover(spec, db):
             continue
         ids = sorted(db.get('instanceIDs', {}).get(iface) or {})
         fields = unit.get('fields') or {}
+        if iface=='de.bmw.dass.GapVehicleAhead' and ids and iface in spec['signals']:
+            spec['signals'][iface]['_instances']='1' if '1' in ids else ids[0]
         if not ids or not isinstance(fields,dict):
             continue
         for name,field in sorted(fields.items()):
@@ -40,7 +52,9 @@ def discover(spec, db):
                 continue
             for path,enum in walk(field.get('dataRef'),name,0):
                 group = next((g for g,rx in RULES.items() if re.search(rx,path,re.I)),None)
-                if not group or counts.get(group,0)>=12 or len(found)>=48:
+                if setup_candidate(iface,path,enum):
+                    group='SETUP'
+                if not group or counts.get(group,0)>=(40 if group=='SETUP' else 12) or len(found)>=88:
                     continue
                 if re.search(r'crc|counter|reserved|timestamp|invalidflag|serial|identification',path,re.I):
                     continue

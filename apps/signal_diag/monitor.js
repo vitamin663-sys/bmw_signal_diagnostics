@@ -7,7 +7,7 @@ const { Msa } = require('./cluster_msa');
 const groups = ['ACC','LIM','DSC','MSA','SETUP','LIGHT','BRAKE','TEMP'];
 const labels = ['Cruise control','Speed limiter','Stability','Start / stop','Drive settings','Exterior lights','Brake status','Temperatures'];
 const names = {
- ACC:['Mode','Control','Set speed','Gap / 4','Vehicle ahead','Departure','Warning','Speed colour'],
+ ACC:['Mode','Control','Set speed','Gap / 4','Vehicle ahead','Departure','Distance (m)','Distance source','Warning','Speed colour'],
  LIM:['Control','Speed limit','Speed assist','Warning'],
  DSC:['DSC candidates'],
  MSA:['Function','Availability','Setting','ECO override','Engine rpm','Speed km/h','Drive stage','Stop estimate'],
@@ -36,7 +36,7 @@ class Monitor {
   this.now=now||Date.now;this.spec=spec;this.candidates=spec.candidates||[];
   this.turn=new TurnSignals(this.now);this.msa=new Msa(this.now);
   this.values={};this.history=[];this.captures={};this.sources={};this.received={};this.live={};
-  this.loggedAt={};this.started=this.now();this.seq=0;
+  this.lead=new (require('./lead').Lead)(this);this.components={};this.loggedAt={};this.started=this.now();this.seq=0;
  }
  put(group,name,v,source,raw){
   const key=group+'/'+name;
@@ -46,6 +46,7 @@ class Monitor {
   if(!old&&v===null)return;
   const row={group,name,v,at,source,raw:!!raw};
   this.values[key]=row;
+  if(name==='Distance (m)'&&v!=null&&old&&old.v!=null&&at-this.loggedAt[key]<500)return;
   if((name==='Speed km/h'||name==='Engine rpm')&&v>0&&old&&old.v>0&&at-this.loggedAt[key]<1000)return;
   this.loggedAt[key]=at;
   this.event(group,name,old?old.v:null,v,source);
@@ -62,7 +63,11 @@ class Monitor {
   const raw=(g,obj,keys,prefix)=>keys.forEach(k=>{
    if(scalar(obj[k]))this.put(g,(prefix||'')+k,obj[k],id,true);
   });
-  if(f==='functionalLibraryData'){
+  if(f==='DataFrontVehicle'){
+   this.lead.direct(o);
+  }else if(f==='GapVehicleDrivingAhead'){
+   raw('ACC',o,['statusMeasurementVehicleDrivingAhead','gapVehicleDrivingAhead']);
+  }else if(f==='functionalLibraryData'){
    const a=o.activeCruiseControl||{}, ss=o.ldmSetSpeed;
    if(ss){
     raw('ACC',ss,['ldmSetSpeedColour','ldmSetSpeedValue'],'ldmSetSpeed.');
@@ -95,8 +100,18 @@ class Monitor {
    }
   }else if(f==='statusFESVehicleDynamicSwitchHMI'){
    const c=D.chassisModes(o);
-   put('SETUP','Drive mode',({sportind:'SPORT INDIVIDUAL',ecoind:'ECO INDIVIDUAL',sportplus:'SPORT PLUS',comfortplus:'COMFORT PLUS',ecopro:'ECO PRO'})[D.driveMode(o)]||String(D.driveMode(o)||'--').toUpperCase());put('SETUP','Engine',c.engineSetting);
-   put('SETUP','Transmission',c.transmission);put('SETUP','Dampers',c.suspension);put('SETUP','Steering',c.steering);
+   const mode=D.driveMode(o);
+   if(this.driveMode!==undefined&&this.driveMode!==mode){
+    this.components={};
+    ['Engine','Transmission','Dampers','Steering'].forEach(k=>put('SETUP',k,null));
+   }
+   this.driveMode=mode;
+   put('SETUP','Drive mode',({sportind:'SPORT INDIVIDUAL',ecoind:'ECO INDIVIDUAL',sportplus:'SPORT PLUS',comfortplus:'COMFORT PLUS',ecopro:'ECO PRO'})[D.driveMode(o)]||String(D.driveMode(o)||'--').toUpperCase());
+   const fromFes={Engine:c.engineSetting,Transmission:c.transmission,Dampers:c.suspension,Steering:c.steering};
+   Object.keys(fromFes).forEach(k=>{
+    const prev=this.values['SETUP/'+k];
+    if(!prev||prev.source===id||this.now()-prev.at>=15000)put('SETUP',k,fromFes[k]);
+   });
    raw('SETUP',o,['actualValueModeDrivingExperience']);
   }else if(f==='dataDisplayGearbox'){
    put('SETUP','Gear program',o.displayProgramGearbox);
@@ -118,7 +133,7 @@ class Monitor {
    this.live.rpm=D.rpm(v);this.live.rpmAt=now;
    put('MSA','Engine rpm',this.live.rpm==null?null:Math.round(this.live.rpm));
   }else if(f==='statusGearboxDrive'){
-   this.live.stage=D.gearbox(v).stage;put('MSA','Drive stage',this.live.stage);
+   this.live.gearAt=now;this.live.stage=D.gearbox(v).stage;put('MSA','Drive stage',this.live.stage);
   }else if(['statusPushButtonMSA2','backchannelDrivingmodeDxp','statusFESDriveStrategy'].includes(f)){
    this.msa.feed(f,v);raw('MSA',o,['statusFunctionMSA','statusMSAAvailability','statusMSASetting','statusECOFunctionMSADrivingExperience']);
    if(f==='statusPushButtonMSA2')put('MSA','Function',yes(this.msa.button.value));
@@ -141,8 +156,9 @@ class Monitor {
    const key=[iface.split('.').pop(),f].concat(c.path).join('.');
    const observed=label?x+' '+label:x;
    this.put(c.group,key,observed,id,true);
+   if(c.group==='SETUP')require('./setup').observe(this,c,x,label);
    if(c.group==='ACC'&&/depart|driveoff|driveaway|anfahr|pullaway|leadvehiclestart/i.test(key))
-    put('ACC','Departure','Raw: '+observed);
+    put('ACC','Departure candidate','Raw: '+observed);
    if(c.group==='LIGHT'&&/lowbeam|headlight|headlamp|abblendlicht/i.test(key))
     put('LIGHT','Headlights','Raw: '+observed);
   });
@@ -153,6 +169,7 @@ class Monitor {
   this.put('LIGHT','Right pulse',yes(r.right),'Lamp phase');
  }
  tick(){
+  this.lead.update();
   const v=this.live;
   if(this.values['LIGHT/Direction']&&this.values['LIGHT/Direction'].v!==null)this.pulses();
   if(v.state!==undefined){
@@ -176,7 +193,7 @@ class Monitor {
   this.event(g,'Snapshot',null,(slots[g]||['A','B','C'])[n],'Manual');
  }
  exportLines(){
-  const lines=['Signal Diagnostics 0.1.0 '+new Date(this.now()).toISOString()+' | last received values | newest events first'];
+  const lines=['Signal Diagnostics 0.2.0 '+new Date(this.now()).toISOString()+' | last received values | newest events first'];
   const row=r=>r.group+' '+r.name+'='+r.v+' @'+clock(r.at)+' '+r.source;
   Object.keys(this.captures).forEach(g=>this.captures[g].forEach((c,i)=>{
    lines.push('SNAP '+g+' '+(slots[g]||['A','B','C'])[i]+' '+clock(c.at));

@@ -9,6 +9,7 @@ function start(ctx){
  const page=new Page(m,()=>{if(loop&&loop.kick)loop.kick();});
  const intake=new Intake(ctx.signals,ctx.log,Date.now,()=>!closed&&m.live.state===10 &&
    m.sources['de.bmw.infrastructure.VehicleCondition']==='Connected');
+ const closeHelper=require('./lead').listen(m);
  const buttons={Home:()=>page.open('home'),Next:()=>page.next(),Capture:()=>page.capture(),
   History:()=>page.open('history'),QR:()=>page.open('qr'),Back:()=>page.back()};
  Object.keys(buttons).forEach(k=>ctx.ui.onClick('BTN_'+k.toUpperCase(),buttons[k]));
@@ -40,7 +41,7 @@ function start(ctx){
  },250);
  function close(){
   if(closed)return;
-  closed=true;clearInterval(timer);intake.stop();subs.forEach(o=>{if(o.sub.shutdown)o.sub.shutdown();});
+  closed=true;clearInterval(timer);closeHelper();intake.stop();subs.forEach(o=>{if(o.sub.shutdown)o.sub.shutdown();});
  }
  if(ctx.app&&ctx.app.on)ctx.app.on('shutdown',close);
  loop=ctx.loop('MAIN',4,()=>{

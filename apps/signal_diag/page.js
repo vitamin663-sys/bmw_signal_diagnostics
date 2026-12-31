@@ -99,7 +99,7 @@ class Page {
    btn(34,455,200,'All fields',()=>this.open('raw'),'raw');
    btn(245,455,230,'Compare A / B / C',()=>this.open('compare'),'compare');
    btn(486,455,176,'Capture',()=>this.capture(),'capture',true);
-   text(g==='DSC'?'Candidates only. Confirm against the factory display.':g==='ACC'?'Raw departure fields need confirmation.':g==='TEMP'?'Gearbox may be static. IAT needs drive readiness.':'Last received values. Check sample time.',689,486,18,amber,634);
+   text(g==='DSC'?'Candidates only. Confirm against the factory display.':g==='ACC'?'Departure is estimated from the same target.':g==='TEMP'?'Gearbox may be static. IAT needs drive readiness.':'Last received values. Check sample time.',689,486,18,amber,634);
    btn(1345,455,218,'Next group',()=>this.next(),'next');
   }else if(view==='compare'){
    const caps=m.captures[g]||[],labels=slots[g]||['A','B','C'];
@@ -132,7 +132,7 @@ class Page {
    QR.drawCode(cv,this.cache[this.pos],1068,127,3);
   }else{
    let rows;
-   if(view==='raw')rows=m.rows(g).map(r=>[r.at==null?'--':clock(r.at),r.name,fmt(r.v)]);
+   if(view==='raw')rows=m.rows(g).map(r=>[r.at==null?'--':clock(r.at),r.name.length>65?'...'+r.name.slice(-62):r.name,fmt(r.v)]);
    if(view==='history')rows=this.pause.map(r=>[clock(r.at),r.group+' / '+r.name,fmt(r.prev)+'  >  '+fmt(r.v)]);
    if(view==='services')rows=Object.keys(m.sources).map(k=>[m.sources[k],k,Object.keys(m.received).filter(f=>f.indexOf(k+'.')===0).length+' fields received']);
    pager(rows.length,7);
