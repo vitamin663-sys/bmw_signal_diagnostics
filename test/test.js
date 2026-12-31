@@ -22,6 +22,28 @@ function shot(name){
  const rec=new Recorder(1600,520);page.draw(rec);
  rec.targets.forEach(t=>assert(t.x>=12&&t.y>=38&&t.x+t.w<=1588&&t.y+t.h<=520,t.key));
 }
+// A gap change must restart the window, even at the same speed and range.
+const calibration=new Monitor({},()=>time);
+function follow(gap,frames){
+ for(let i=0;i<frames;i++){
+  time+=250;
+  calibration.feed('demo.DDS','functionalLibraryData',{ldmSym:3,ldmSymColor:1,activeCruiseControl:{accBarsHUD:gap}});
+  calibration.feed('demo.Vehicle2','statusCarSpeed2',{speedVehicleCentreOfGravity:5760});
+  calibration.lead.direct({frontVehicleObjectID:4,frontVehicleGapX:720});
+  calibration.tick();
+ }
+}
+follow(1,12);
+follow(2,12);
+assert.strictEqual(calibration.headway.rows[1].length,0);
+follow(2,9);
+assert.strictEqual(calibration.headway.rows[1][0].seconds,1.8);
+time+=1000;calibration.tick();
+assert.strictEqual(calibration.headway.rows[1].length,1);
+assert.ok(calibration.exportLines().some(line=>line.includes('n=1 median_s=1.800')));
+const gaps=new Page(calibration,()=>{});
+gaps.open('gap','ACC');
+gaps.draw(new Recorder(1600,520));
 page.open('detail','DSC');
 for(let n=0;n<3;n++){
  m.feed('demo.DSC','status',{stabilityMode:['NORMAL','TRACTION','OFF'][n],tractionActive:n===1,dscOff:n===2,stabilization:n===0});

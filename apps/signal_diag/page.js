@@ -1,5 +1,6 @@
 'use strict';
 const {groups,labels,slots,clock}=require('./monitor');
+const {median}=require('./headway');
 const QR=require('./nsk_logqr');
 const ink='#eff6ff', dim='#97abc3', bg='#07101c', panel='#101e30', cyan='#51dcf0', green='#69e4b1', amber='#ffbd75';
 const colors=[cyan,'#85aaff',amber,'#71e4af','#b9a5fa','#ffda72','#ff929b','#82caff'];
@@ -22,7 +23,7 @@ class Page {
   if(view==='history')this.pause=this.m.history.slice().reverse();
   this.kick();
  }
- back(){this.open(this.view==='compare'||this.view==='raw'?'detail':'home');}
+ back(){this.open(this.view==='compare'||this.view==='raw'||this.view==='gap'?'detail':'home');}
  next(){
   if(this.view==='home')this.open('detail','ACC');
   else if(this.view==='detail')this.open('detail',groups[(groups.indexOf(this.g)+1)%groups.length]);
@@ -45,7 +46,7 @@ class Page {
   };
   const tab=(x,w,s,v)=>btn(x,46,w,s,()=>this.open(v),v,view===v);
   cv.fillRect(34,52,6,33,cyan);
-  const titles={home:'Signal diagnostics',detail:g+'   /   '+labels[groups.indexOf(g)],raw:g+'   /   Raw fields',compare:g+'   /   Compare',history:'Change history',qr:'Offline export',services:'Signal sources'};
+  const titles={gap:'ACC   /   Time gap',home:'Signal diagnostics',detail:g+'   /   '+labels[groups.indexOf(g)],raw:g+'   /   Raw fields',compare:g+'   /   Compare',history:'Change history',qr:'Offline export',services:'Signal sources'};
   text(titles[view],57,81,32,ink,540);
   text(m.demo?'DEMO DATA':'READ ONLY',644,77,17,m.demo?amber:green,155,'center');
   tab(758,122,'Home','home');tab(892,153,'Sources','services');tab(1057,155,'History','history');tab(1224,169,'Export QR','qr');
@@ -99,8 +100,27 @@ class Page {
    btn(34,455,200,'All fields',()=>this.open('raw'),'raw');
    btn(245,455,230,'Compare A / B / C',()=>this.open('compare'),'compare');
    btn(486,455,176,'Capture',()=>this.capture(),'capture',true);
-   text(g==='DSC'?'Candidates only. Confirm against the factory display.':g==='ACC'?'Departure is estimated from the same target.':g==='TEMP'?'Gearbox may be static. IAT needs drive readiness.':'Last received values. Check sample time.',689,486,18,amber,634);
+   if(g==='ACC')btn(689,455,280,'Time gap   /   Auto log',()=>this.open('gap'),'gap');
+   else text(g==='DSC'?'Candidates only. Confirm against the factory display.':g==='ACC'?'Departure is estimated from the same target.':g==='TEMP'?'Gearbox may be static. IAT needs drive readiness.':'Last received values. Check sample time.',689,486,18,amber,634);
    btn(1345,455,218,'Next group',()=>this.next(),'next');
+  }else if(view==='gap'){
+   const log=m.headway;
+   text(log.status,48,151,25,cyan,990);
+   text(log.error||'Stable following   /   5 s per sample',1546,151,21,log.error?amber:dim,530,'right');
+   log.rows.forEach((group,i)=>{
+    const x=34+i*385;
+    rect(x,178,374,242,panel);
+    text('GAP  '+(i+1),x+22,220,24,ink,170);
+    text(group.length+' samples',x+350,220,19,dim,170,'right');
+    const mid=median(group.map(r=>r.seconds));
+    text(mid===null?'--':mid.toFixed(3)+' s',x+20,293,52,mid===null?dim:green,330);
+    text('Median',x+22,325,19,dim,320);
+    const r=group[group.length-1];
+    text(r?r.speed.toFixed(1)+' km/h     '+r.distance.toFixed(1)+' m':'Waiting for samples',x+22,371,22,ink,330);
+    if(r)text(clock(r.time)+'    '+r.source,x+22,400,17,dim,330);
+   });
+   footer('Latest 60 samples per level     /     Export QR after parking');
+   btn(1320,455,243,'ACC signals',()=>this.open('detail','ACC'),'acc');
   }else if(view==='compare'){
    const caps=m.captures[g]||[],labels=slots[g]||['A','B','C'];
    const keys=Array.from(new Set([].concat(...caps.filter(Boolean).map(c=>c.rows.map(r=>r.name)),m.rows(g).map(r=>r.name)))).filter(k=>k!=='DSC candidates');

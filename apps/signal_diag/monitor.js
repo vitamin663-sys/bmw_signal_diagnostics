@@ -32,7 +32,8 @@ function control(s){
  return /PASSOVER|UEBERTRETEN/.test(v)?'OVERRIDE':String(v).replace(/^LDM_/,'');
 }
 class Monitor {
- constructor(spec,now){
+ constructor(spec,now,dir){
+  this.headway=new (require('./headway').Headway)(dir);
   this.now=now||Date.now;this.spec=spec;this.candidates=spec.candidates||[];
   this.turn=new TurnSignals(this.now);this.msa=new Msa(this.now);
   this.values={};this.history=[];this.captures={};this.sources={};this.received={};this.live={};
@@ -78,6 +79,11 @@ class Monitor {
     const mode=assignMode(o.ldmSym),state=control(o.ldmSymColor);
     raw('ACC',o,['ldmSym','ldmSymColor','cruiseCtrlSpeedHUD']);
     raw('ACC',a,['symbolACC','barsColorACC','accBarsHUD'],'activeCruiseControl.');
+    const gap=a.accBarsHUD;
+    const next=mode==='ACC' && state==='ACTIVE' && [1,2,3,4].includes(gap)?gap:null;
+    if(next!==this.live.accGap || now-this.live.accAt>2700)this.headway.reset('ACC changed');
+    this.live.accGap=next;
+    this.live.accAt=now;
     put('ACC','Mode',mode);put('ACC','Control',state);
     put('ACC','Set speed',mode==='LIM'||mode==='OFF'||state==='OFF'?null:speed(o.cruiseCtrlSpeedHUD));
     put('ACC','Gap / 4',[1,2,3,4].includes(a.accBarsHUD)?a.accBarsHUD:null);
@@ -170,6 +176,7 @@ class Monitor {
  }
  tick(){
   this.lead.update();
+  this.headway.tick(this.now(),this.live,this.lead.current);
   const v=this.live;
   if(this.values['LIGHT/Direction']&&this.values['LIGHT/Direction'].v!==null)this.pulses();
   if(v.state!==undefined){
@@ -193,7 +200,8 @@ class Monitor {
   this.event(g,'Snapshot',null,(slots[g]||['A','B','C'])[n],'Manual');
  }
  exportLines(){
-  const lines=['Signal Diagnostics 0.2.0 '+new Date(this.now()).toISOString()+' | last received values | newest events first'];
+  const lines=['Signal Diagnostics 0.3.0 '+new Date(this.now()).toISOString()+' | last received values | newest events first'];
+  lines.push.apply(lines,this.headway.lines());
   const row=r=>r.group+' '+r.name+'='+r.v+' @'+clock(r.at)+' '+r.source;
   Object.keys(this.captures).forEach(g=>this.captures[g].forEach((c,i)=>{
    lines.push('SNAP '+g+' '+(slots[g]||['A','B','C'])[i]+' '+clock(c.at));

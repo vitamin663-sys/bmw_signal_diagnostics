@@ -4,7 +4,7 @@ const {Page}=require('./page');
 const {Intake}=require('./kit/intake');
 function start(ctx){
  const catalog=ctx.spec.diagnostics;
- const m=new Monitor(catalog), subs=[];
+ const m=new Monitor(catalog,Date.now,ctx.dataDir), subs=[];
  let loop,closed=false;
  const page=new Page(m,()=>{if(loop&&loop.kick)loop.kick();});
  const intake=new Intake(ctx.signals,ctx.log,Date.now,()=>!closed&&m.live.state===10 &&

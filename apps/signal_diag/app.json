@@ -1,7 +1,7 @@
 {
   "id": "signal_diag",
   "title": "Signal Diagnostics",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "vendor": "vitamin663-sys",
   "description": "Read-only vehicle signal monitor, comparison, history and offline QR export for iDrive 7.",
   "loggingId": "VSDG",

@@ -33,6 +33,7 @@ class Lead {
   });
   const car=src&&this.inputs[src].car;
   if(v.speed>5&&t-v.speedAt<2600)this.sent=false;
+  this.current=car?{id:car.id,m:car.m,source:src,at:this.inputs[src].at}:null;
   if(!car&&!this.last)return;
   this.last=!!car;
   const put=(key,value)=>m.put('ACC',key,value,src||'No target');
